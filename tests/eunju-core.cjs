@@ -35,6 +35,18 @@ const C = require('../eunju/core.js');
   assert.equal(C.parseMapLink('javascript:alert(1)'), null);
   assert.equal(C.safeLink('javascript:alert(1)'), '');
 
+  // 폰 지도 앱의 공유 내용
+  const sg = C.parseShareText('Yu Garden\n218 Anren St, Huangpu, Shanghai, China, 200010\nhttps://maps.app.goo.gl/AbC123');
+  assert.equal(sg.ko, 'Yu Garden'); assert.ok(sg.addr.startsWith('218 Anren')); assert.equal(sg.short, true); assert.equal(sg.lat, null);
+  const sa = C.parseShareText('【高德地图】豫园\n地址：上海市黄浦区福佑路168号\nhttps://surl.amap.com/2abcd');
+  assert.equal(sa.zh, '豫园'); assert.equal(sa.addr, '上海市黄浦区福佑路168号');
+  const sp = C.parseShareText('https://maps.apple.com/place?address=%E4%B8%8A%E6%B5%B7%E5%B8%82&coordinate=31.227203,121.492094&name=%E8%B1%AB%E5%9B%AD');
+  assert.equal(sp.zh, '豫园'); assert.equal(sp.lat, 31.227203); assert.equal(sp.addr, '上海市');
+  const sd = C.parseShareText('Yu Garden, 218 Anren St, Huangpu, Shanghai, China https://maps.app.goo.gl/x');
+  assert.equal(sd.ko, 'Yu Garden'); assert.ok(sd.addr.includes('Anren'));
+  assert.equal(C.parseShareText('31.227203, 121.492094').lat, 31.227203);
+  assert.equal(C.parseShareText('https://maps.app.goo.gl/x').ko, '');
+
   // 엑셀 행 해석: 머리글 변형, 하이퍼링크 셀, 날짜 칸, 중국어가 한국어 칸에 들어간 경우
   const rows = [
     ['은주 상하이 리스트'],

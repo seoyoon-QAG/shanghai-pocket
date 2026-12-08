@@ -303,3 +303,19 @@ dialog::backdrop { background: rgba(14, 26, 34, .45); }
 .sync-pill { margin-top: 8px; border: 0; border-radius: 999px; padding: 4px 10px; font-size: .8rem; font-weight: 700; background: rgba(255,255,255,.14); color: #CFF3E6; cursor: pointer; }
 .sync-pill.off { color: #FFE2A8; }
 .sync-status { font-weight: 700; color: var(--river); }
+
+/* ── 폰에서 장소 추가 · 좁은 화면(아이폰 미니) 입력칸 ── */
+.paste-link { display: grid; gap: 8px; }
+.paste-link label { font-weight: 700; color: var(--river); font-size: .9rem; }
+.paste-link textarea { width: 100%; min-height: 72px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); resize: vertical; }
+.quick-tips summary { cursor: pointer; font-weight: 700; color: var(--river); font-size: .88rem; }
+.quick-tips ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: .86rem; color: var(--ink); }
+/* 그리드 칸이 내용(아이폰 날짜 선택칸)보다 좁아질 수 있게 */
+.grid-form > *, .calc > * { min-width: 0; }
+.grid-form input, .grid-form select { min-width: 0; max-width: 100%; }
+/* iOS Safari의 날짜칸은 고유 너비가 있어 옆 칸을 덮는다: 기본 모양을 끄고 칸 너비에 맞춘다 */
+input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; width: 100%; text-align: left; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+@media (max-width: 400px) {
+  #tripForm { grid-template-columns: 1fr; }
+}

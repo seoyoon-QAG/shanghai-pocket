@@ -48,7 +48,7 @@
         <div class="places-col">
           <div class="toolbar">
             <label class="search"><span class="sr">장소 검색</span><input id="search" type="search" placeholder="이름·주소·메모 검색" autocomplete="off"></label>
-            <button id="addPlace" class="btn ghost" type="button">＋ 추가</button>
+            <button id="addPlace" class="btn primary" type="button">＋ 장소 추가</button>
           </div>
           <div id="cats" class="chips" role="group" aria-label="분류"></div>
           <div class="filters">
@@ -65,7 +65,7 @@
             <p>엑셀로 정리한 목록을 올리거나, 구글맵 링크를 붙여넣어 시작하세요.</p>
             <div class="row">
               <button class="btn primary" type="button" data-go="import">엑셀·링크 가져오기</button>
-              <button class="btn ghost" type="button" data-action="template">엑셀 양식 받기</button>
+              <button class="btn ghost" type="button" data-action="add">폰에서 한 곳 추가</button>
             </div>
           </div>
         </div>
@@ -129,10 +129,11 @@
 
       <div class="panel" id="import">
         <h3>장소 가져오기</h3>
-        <p>PC에서 엑셀 파일을 올리면 목록이 한 번에 만들어져요. 구글맵 링크가 있으면 좌표도 자동으로 읽어요.</p>
+        <p>PC에서는 엑셀 파일을 올리면 목록이 한 번에 만들어져요. 구글맵 링크가 있으면 좌표도 자동으로 읽어요. 폰에서는 지도 앱의 공유 내용을 붙여넣어 한 곳씩 추가할 수 있어요.</p>
         <div class="row">
           <label class="btn primary file-btn">엑셀·CSV 파일 올리기<input id="fileInput" type="file" accept=".xlsx,.xls,.csv,.ods,.numbers,.tsv,.txt"></label>
           <button class="btn ghost" type="button" data-action="template">엑셀 양식 받기</button>
+          <button class="btn ghost" type="button" data-action="add">폰에서 한 곳씩 추가</button>
         </div>
         <div id="dropZone" class="drop" hidden>여기에 파일을 놓으세요</div>
         <details class="paste">
@@ -274,10 +275,21 @@
   <form id="editForm" class="sheet-inner grid-form" method="dialog">
     <button class="close" type="button" data-close aria-label="닫기">✕</button>
     <h2 id="eTitle" class="full">장소 추가</h2>
-    <label class="full paste-link">구글맵 링크나 좌표 붙여넣기
-      <input name="quick" placeholder="https://www.google.com/maps/place/… 또는 31.2272, 121.4921" autocomplete="off">
-      <small id="quickInfo">붙여넣으면 이름과 좌표를 자동으로 채워요.</small>
-    </label>
+    <div class="full paste-link">
+      <label for="quickBox">지도 앱에서 공유한 내용 붙여넣기</label>
+      <textarea id="quickBox" name="quick" rows="3" placeholder="고덕·Apple 지도·구글맵에서 장소 → 공유 → 복사한 내용, 구글맵 링크, 또는 31.2272, 121.4921 같은 좌표" autocomplete="off"></textarea>
+      <div class="row"><button id="quickPaste" class="btn primary" type="button">복사한 내용 붙여넣기</button></div>
+      <small id="quickInfo">붙여넣으면 이름·주소·좌표를 알아서 나눠 채워요.</small>
+      <details class="quick-tips">
+        <summary>폰에서 장소 정보 가져오는 법</summary>
+        <ul>
+          <li><strong>고덕 앱 (가장 정확)</strong>: 장소 → 공유(分享) → 복사. 중국어 이름과 주소가 그대로 들어와요.</li>
+          <li><strong>Apple 지도</strong>: 장소 → 공유 → 복사. 이름·주소·좌표가 함께 들어와요.</li>
+          <li><strong>구글맵 앱</strong>: 장소 → 공유 → 복사. 이름·주소만 들어오고 좌표는 없어요. 좌표가 필요하면 지도를 길게 눌러 핀을 꽂고, 위에 보이는 <code>31.23, 121.47</code> 같은 숫자를 복사해 한 번 더 붙여넣으세요.</li>
+          <li>좌표가 없어도 저장돼요. 고덕은 중국어 이름으로 검색해서 열어요.</li>
+        </ul>
+      </details>
+    </div>
     <label>한국어 이름<input name="ko" maxlength="120" placeholder="예원"></label>
     <label>중국어 이름 (간체)<input name="zh" maxlength="120" lang="zh-CN" placeholder="豫园"></label>
     <label class="full">중국어 주소<input name="addr" maxlength="300" lang="zh-CN" placeholder="上海市黄浦区福佑路168号"></label>
