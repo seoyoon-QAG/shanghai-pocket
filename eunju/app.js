@@ -19,7 +19,7 @@
   /* ── 저장 ── */
   function readJSON(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
   let trip = C.sanitizeTrip(readJSON(TRIP_KEY) || C.defaultTrip());
-  let dev = Object.assign({ visited: {}, fav: {}, notes: {}, rate: '', bigText: false, tiles: 'esri' }, readJSON(DEV_KEY) || {});
+  let dev = Object.assign({ visited: {}, fav: {}, notes: {}, rate: '', bigText: false, tiles: 'en' }, readJSON(DEV_KEY) || {});
   function saveLocal() {
     try { localStorage.setItem(TRIP_KEY, JSON.stringify(trip)); localStorage.setItem(DEV_KEY, JSON.stringify(dev)); return true; }
     catch { toast('이 브라우저에 저장하지 못했어요. 준비 탭에서 백업 파일을 저장해 두세요.'); return false; }
@@ -320,11 +320,13 @@
 
   /* ── 지도 ── */
   const maps = {};
-  const TILES = {
-    esri: { url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', opt: { maxZoom: 19, attribution: 'Tiles &copy; Esri' }, wgs: true },
-    amap: { url: 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', opt: { subdomains: '1234', maxZoom: 18, attribution: '&copy; 高德地图' }, wgs: false },
-  };
-  const toMap = (p, key) => { if (!TILES[dev.tiles].wgs) return [p.lat, p.lng]; const w = C.gcjToWgs(p.lat, p.lng); return [w.lat, w.lng]; };
+  // Esri 영문 지도는 상하이에서 13단계까지만 그림이 있어(그 위로는 'Map data not yet available') 고덕 영문 지도를 기본으로 씀
+  const AMAP = lang => ({ url: `https://webrd0{s}.is.autonavi.com/appmaptile?lang=${lang}&size=1&scale=1&style=8&x={x}&y={y}&z={z}`, opt: { subdomains: '1234', maxNativeZoom: 18, maxZoom: 19, attribution: '&copy; 高德地图' }, wgs: false });
+  const TILES = { en: AMAP('en'), amap: AMAP('zh_cn') };
+  if (!TILES[dev.tiles]) dev.tiles = 'en';
+  const tileWgs = () => TILES[dev.tiles].wgs;
+  const toMap = p => { if (!tileWgs()) return [p.lat, p.lng]; const w = C.gcjToWgs(p.lat, p.lng); return [w.lat, w.lng]; };
+  const meLL = () => tileWgs() ? [view.me.wgs.lat, view.me.wgs.lng] : [view.me.lat, view.me.lng];
   function initMap(key) {
     if (maps[key] || typeof L === 'undefined') return maps[key];
     const el = $(key === 'big' ? '#bigMap' : '#sideMap');
@@ -335,7 +337,7 @@
     map.on('popupopen', e => { const b = e.popup.getElement().querySelector('[data-pop]'); if (b) b.onclick = () => openDetail(b.dataset.pop); });
     return m;
   }
-  function setTiles(m) { if (m.tiles) m.map.removeLayer(m.tiles); const t = TILES[dev.tiles] || TILES.esri; m.tiles = L.tileLayer(t.url, t.opt).addTo(m.map); }
+  function setTiles(m) { if (m.tiles) m.map.removeLayer(m.tiles); const t = TILES[dev.tiles] || TILES.en; m.tiles = L.tileLayer(t.url, t.opt).addTo(m.map); }
   function mapPlaces(key) {
     if (key === 'side') return visiblePlaces().map(x => x.p);
     const d = view.mapDay;
@@ -356,7 +358,7 @@
       const route = C.dayPlaces(trip.places, Number(view.mapDay)).filter(C.hasCoord).map(p => toMap(p, key));
       if (route.length > 1) L.polyline(route, { color: DAY_COLORS[(Number(view.mapDay) - 1) % 10][0], weight: 5, opacity: .8, dashArray: '2 10', lineCap: 'round' }).addTo(m.layer);
     }
-    if (view.me) { const me = dev.tiles === 'esri' ? [view.me.wgs.lat, view.me.wgs.lng] : [view.me.lat, view.me.lng]; L.marker(me, { icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(m.layer); }
+    if (view.me) { L.marker(meLL(), { icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(m.layer); }
     const sig = pts.map(p => p.join()).join('|');
     if ((fit || sig !== m.fitted) && pts.length) { m.map.fitBounds(L.latLngBounds(pts).pad(0.15), { maxZoom: 16 }); m.fitted = sig; }
   }
@@ -373,7 +375,7 @@
   }
   $('#mapDay').onchange = e => { view.mapDay = e.target.value; drawMap('big', true); };
   $('#tiles').onchange = e => { dev.tiles = e.target.value; save(); for (const k in maps) { setTiles(maps[k]); drawMap(k, true); } };
-  $('#locate').onclick = () => locate(() => { drawMap('big'); if (maps.big) maps.big.map.setView(dev.tiles === 'esri' ? [view.me.wgs.lat, view.me.wgs.lng] : [view.me.lat, view.me.lng], 15); });
+  $('#locate').onclick = () => locate(() => { drawMap('big'); if (maps.big) maps.big.map.setView(meLL(), 16); });
 
   /* ── 회화 ── */
   const PHRASES = [
