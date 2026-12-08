@@ -79,8 +79,9 @@
   document.addEventListener('click', e => {
     const go = e.target.closest('[data-go]');
     if (go) { selectTab('setup'); setTimeout(() => $('#' + go.dataset.go)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); }
-    const act = e.target.closest('[data-action="template"]');
-    if (act) downloadTemplate();
+    const act = e.target.closest('[data-action]');
+    if (act?.dataset.action === 'template') downloadTemplate();
+    if (act?.dataset.action === 'add') openEdit(null);
   });
 
   /* ── 장소 목록 ── */
@@ -239,30 +240,37 @@
     f.elements.day.innerHTML = dayOptions(p.day);
     for (const k of ['ko', 'zh', 'addr', 'cat', 'hours', 'phone', 'memo', 'link', 'src']) f.elements[k].value = p[k] || '';
     f.elements.lat.value = p.lat ?? ''; f.elements.lng.value = p.lng ?? '';
-    $('#quickInfo').textContent = '붙여넣으면 이름과 좌표를 자동으로 채워요.';
+    $('#quickInfo').textContent = '붙여넣으면 이름·주소·좌표를 알아서 나눠 채워요.';
     openDialog('edit');
-    setTimeout(() => (id ? f.elements.ko : f.elements.quick).focus(), 50);
+    // 폰에서는 바로 키보드가 뜨지 않게 새 장소일 때도 포커스를 옮기지 않는다
+    if (id || matchMedia('(pointer: fine)').matches) setTimeout(() => (id ? f.elements.ko : f.elements.quick).focus(), 50);
   }
-  $('#editForm').elements.quick.addEventListener('input', e => {
-    const f = $('#editForm'), v = e.target.value.trim(), info = $('#quickInfo');
-    if (!v) return;
-    const link = C.parseMapLink(v);
-    if (link) {
-      if (link.kind === 'short') { info.textContent = '짧은 공유 링크라 좌표가 없어요. PC에서 링크를 열고 주소창의 긴 링크를 붙여넣어 주세요.'; f.elements.link.value = link.url; return; }
-      f.elements.link.value = link.url;
-      if (link.name) { if (C.isChineseText(link.name)) { if (!f.elements.zh.value) f.elements.zh.value = link.name; } else if (!f.elements.ko.value) f.elements.ko.value = link.name; }
-      if (link.lat != null) { f.elements.lat.value = link.lat; f.elements.lng.value = link.lng; info.textContent = link.precision === 'view' ? '지도 화면 중심 좌표예요. 장소를 눌러 연 링크면 더 정확해요.' : '좌표를 채웠어요.'; }
-      else info.textContent = '링크는 저장했지만 좌표를 찾지 못했어요.';
-      return;
-    }
-    const c = C.parseCoordText(v);
-    if (c) { f.elements.lat.value = c.lat; f.elements.lng.value = c.lng; info.textContent = '좌표를 채웠어요.'; }
-    else info.textContent = '링크나 좌표 형식이 아니에요.';
-  });
+  function fillFromShare(text) {
+    const f = $('#editForm'), info = $('#quickInfo'), s = C.parseShareText(text);
+    const put = (k, v) => { if (v && !f.elements[k].value.trim()) f.elements[k].value = v; };
+    put('ko', s.ko); put('zh', s.zh); put('addr', s.addr);
+    if (s.link) f.elements.link.value = f.elements.link.value.trim() || s.link;
+    if (s.lat != null) { f.elements.lat.value = s.lat; f.elements.lng.value = s.lng; }
+    const got = [s.zh || s.ko ? '이름' : '', s.addr ? '주소' : '', s.lat != null ? '좌표' : ''].filter(Boolean);
+    const notes = [];
+    if (s.lat == null) notes.push(s.short ? '짧은 공유 링크라 좌표는 없어요. 좌표 없이도 저장되고, 고덕은 이름으로 검색해서 열어요.' : '좌표는 없어요. 좌표 없이도 저장돼요.');
+    else if (s.precision === 'view') notes.push('지도 화면 중심 좌표라 조금 다를 수 있어요.');
+    if (s.addr && !C.isChineseText(s.addr)) notes.push('주소가 중국어가 아니에요. 고덕에서 중국어 주소를 복사해 넣으면 기사님께 보여주기 좋아요.');
+    if (!got.length) info.textContent = s.short ? '짧은 링크에는 이름·좌표가 없어요. 지도 앱에서 공유 → ‘복사’로 이름까지 함께 복사하거나, 이름을 직접 적어 주세요.' : '알아볼 수 있는 내용이 없어요. 이름을 직접 적어 주세요.';
+    else info.textContent = `${got.join('·')}를 채웠어요. ${notes.join(' ')}`;
+  }
+  $('#editForm').elements.quick.addEventListener('input', e => { if (e.target.value.trim()) fillFromShare(e.target.value); });
+  $('#quickPaste').onclick = async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (!t.trim()) { toast('복사한 내용이 없어요.'); return; }
+      $('#editForm').elements.quick.value = t; fillFromShare(t);
+    } catch { toast('붙여넣기 권한이 없어요. 위 칸을 길게 눌러 ‘붙여넣기’를 골라 주세요.'); $('#editForm').elements.quick.focus(); }
+  };
   $('#editForm').addEventListener('submit', e => {
     e.preventDefault();
     const f = e.target, v = k => f.elements[k].value.trim();
-    if (!v('ko') && !v('zh') && !v('addr')) { toast('이름이나 주소를 하나 이상 넣어 주세요.'); return; }
+    if (!v('ko') && !v('zh') && !v('addr')) { toast(v('link') ? '링크에 이름이 없어요. 한국어 이름이나 중국어 이름을 한 칸 적어 주세요.' : '이름이나 주소를 하나 이상 넣어 주세요.'); f.elements.ko.focus(); return; }
     const latS = v('lat'), lngS = v('lng');
     let lat = null, lng = null;
     if (latS || lngS) {

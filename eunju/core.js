@@ -114,10 +114,48 @@
     }
     if (/(^|\.)maps\.apple\.com$/.test(host) || /(^|\.)maps\.apple$/.test(host)) {
       out.kind = 'apple';
-      for (const k of ['ll', 'sll', 'coordinate', 'q']) { const v = u.searchParams.get(k); if (v && set(parseCoordText(v), 'pin')) break; }
-      const q = u.searchParams.get('q'); if (q && !parseCoordText(q)) out.name = q.trim();
+      for (const k of ['coordinate', 'll', 'sll', 'q']) { const v = u.searchParams.get(k); if (v && set(parseCoordText(v), 'pin')) break; }
+      const q = u.searchParams.get('name') || u.searchParams.get('q'); if (q && !parseCoordText(q)) out.name = q.trim();
+      const addr = u.searchParams.get('address'); if (addr) out.address = addr.trim();
       return out;
     }
+    return out;
+  }
+
+  /* ── 폰 지도 앱의 ‘공유’ 내용 해석 ──
+     구글맵: "장소명\n주소\nhttps://maps.app.goo.gl/…"  고덕: "【高德地图】豫园\n地址：上海市…\nhttps://surl.amap.com/…"
+     Apple 지도: "https://maps.apple.com/place?…&name=…&address=…&coordinate=…"  좌표만 복사한 경우도 처리 */
+  const ADDR_HINT = /地址|주소|address|[省市区县路街道巷弄号]|\d+号|区|Rd\b|Road|St\b|Street|District|China|中国|중국|구\s|로\s?\d|길\s?\d/i;
+  function parseShareText(input) {
+    const text = String(input || '').replace(/\r\n?/g, '\n').trim();
+    const out = { ko: '', zh: '', addr: '', link: '', lat: null, lng: null, kind: '', short: false, precision: '' };
+    if (!text) return out;
+    const url = (text.match(/https?:\/\/[^\s"'<>]+/i) || [])[0] || '';
+    if (url) {
+      const info = parseMapLink(url);
+      if (info) {
+        out.link = info.url; out.kind = info.kind; out.short = info.kind === 'short';
+        if (info.lat != null) { out.lat = info.lat; out.lng = info.lng; out.precision = info.precision; }
+        if (info.name) { if (isChineseText(info.name)) out.zh = info.name; else out.ko = info.name; }
+        if (info.address) out.addr = info.address;
+      }
+    }
+    const rest = text.replace(/https?:\/\/[^\s"'<>]+/gi, '\n');
+    if (out.lat == null) { const c = parseCoordText(rest.replace(/\n/g, ' ')); if (c && /\d+\.\d{3,}/.test(rest)) { out.lat = c.lat; out.lng = c.lng; out.precision = 'pin'; } }
+    const lines = rest.split('\n')
+      .map(l => l.replace(/^[【\[](高德地图|高德|Amap|AMAP|Google ?Maps?|구글 ?지도)[】\]]\s*/i, '').replace(/(复制|打开|点击|Open|탭하여).*(高德|Amap|앱|app).*$/i, '').trim())
+      .filter(l => l && !/^-?\d{1,3}\.\d+\s*[,，\s]\s*-?\d{1,3}\.\d+$/.test(l) && !/^(via|from|공유|分享)\b/i.test(l));
+    for (const raw of lines) {
+      const labeled = raw.match(/^(地址|주소|address)\s*[:：]\s*(.+)$/i);
+      if (labeled) { if (!out.addr) out.addr = labeled[2].trim(); continue; }
+      const nameLabeled = raw.match(/^(名称|이름|name)\s*[:：]\s*(.+)$/i);
+      const line = nameLabeled ? nameLabeled[2].trim() : raw;
+      if (!out.zh && !out.ko) { if (isChineseText(line)) out.zh = line.slice(0, 120); else out.ko = line.slice(0, 120); continue; }
+      if (!out.addr) { out.addr = line.slice(0, 300); continue; }
+      if (!out.zh && isChineseText(line)) out.zh = line.slice(0, 120);
+    }
+    // 한 줄에 "이름 주소"가 섞인 구글 공유문(안드로이드)은 쉼표 앞을 이름으로 본다
+    if (out.ko && !out.addr && /[,，]/.test(out.ko) && ADDR_HINT.test(out.ko)) { const i = out.ko.search(/[,，]/); out.addr = out.ko.slice(i + 1).trim(); out.ko = out.ko.slice(0, i).trim(); }
     return out;
   }
 
@@ -431,7 +469,7 @@
   const BOOKMARKLET = "javascript:(()=>{try{var u=location.href,d=decodeURIComponent(u),m=null,r=/!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)/g,x;while(x=r.exec(d))m=x;if(!m)m=d.match(/@(-?\\d+\\.\\d+),(-?\\d+\\.\\d+)/);if(!/google\\./.test(location.host)||!m){alert('구글맵에서 장소를 먼저 눌러 열어 주세요.');return;}var h=document.querySelector('h1.DUwDvf')||document.querySelector('h1'),n=h?h.innerText.trim():'',b=document.querySelector('button[data-item-id=\"address\"]'),a=b?(b.getAttribute('aria-label')||b.innerText).replace(/^[^:：]*[:：]\\s*/,'').trim():'',hg=/[\\uac00-\\ud7a3]/.test(n),ko=hg?n:'',zh=hg?'':n,row=[ko,zh,a,m[1]+', '+m[2],u].join('\\t');var done=function(){alert('복사했어요: '+(n||'장소')+'\\n엑셀의 빈 줄 첫 칸(한국어 이름)에 붙여넣으세요.');};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(row).then(done,function(){prompt('Ctrl+C로 복사하세요',row);});else prompt('Ctrl+C로 복사하세요',row);}catch(e){alert('복사하지 못했어요: '+e.message);}})()";
 
   const api = {
-    wgsToGcj, gcjToWgs, distanceM, validLatLng, inChina, hasCoord, parseCoordText, parseMapLink, isChineseText,
+    wgsToGcj, gcjToWgs, distanceM, validLatLng, inChina, hasCoord, parseCoordText, parseMapLink, parseShareText, isChineseText,
     rowsToPlaces, textToRows, headerField, assignIds, mergePlaces, sanitizeTrip, sanitizePlace, defaultTrip, normalizeCategory,
     CATEGORIES, TEMPLATE_HEADERS, TEMPLATE_FIELDS, MAX_DAYS, dayLabel, dayDate, todayDay, dayPlaces, renumberDay,
     amapSearchURL, amapMarkerURL, amapNavURL, googleURL, appleURL, placeName, encodeShare, decodeShare, packTrip, unpackTrip,
