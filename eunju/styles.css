@@ -298,3 +298,8 @@ dialog::backdrop { background: rgba(14, 26, 34, .45); }
 .banner { background: var(--brass-soft); color: #4A360E; border-radius: var(--radius-lg); padding: 14px 16px; margin-bottom: 14px; display: grid; gap: 10px; font-size: .92rem; }
 .link-paste input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 @media (max-width: 999px) { input, select, textarea { font-size: max(16px, 1rem) !important; } }
+
+/* ── 함께 쓰기 ── */
+.sync-pill { margin-top: 8px; border: 0; border-radius: 999px; padding: 4px 10px; font-size: .8rem; font-weight: 700; background: rgba(255,255,255,.14); color: #CFF3E6; cursor: pointer; }
+.sync-pill.off { color: #FFE2A8; }
+.sync-status { font-weight: 700; color: var(--river); }
