@@ -20,10 +20,13 @@
   function readJSON(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } }
   let trip = C.sanitizeTrip(readJSON(TRIP_KEY) || C.defaultTrip());
   let dev = Object.assign({ visited: {}, fav: {}, notes: {}, rate: '', bigText: false, tiles: 'esri' }, readJSON(DEV_KEY) || {});
-  function save() {
+  function saveLocal() {
     try { localStorage.setItem(TRIP_KEY, JSON.stringify(trip)); localStorage.setItem(DEV_KEY, JSON.stringify(dev)); return true; }
     catch { toast('이 브라우저에 저장하지 못했어요. 준비 탭에서 백업 파일을 저장해 두세요.'); return false; }
   }
+  // 화면에서 바꾼 내용 저장: 이 기기에 저장하고, 함께 쓰는 중이면 바뀐 부분만 서버로 보낸다
+  function save() { const ok = saveLocal(); if (syncer) syncer.record(); return ok; }
+  let syncer = null;
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   const view = { tab: 'places', cat: '전체', q: '', sort: 'plan', onlyFav: false, hideVisited: false, me: null, mapDay: 'all', detailId: null, editId: null, pending: null };
@@ -460,7 +463,7 @@
   $('#fileInput').onchange = e => handleFile(e.target.files[0]);
   $('#pasteImport').onclick = () => {
     const t = $('#pasteBox').value; if (!t.trim()) { toast('붙여넣은 내용이 없어요.'); return; }
-    const share = t.match(/#d=([\w-]+)/); if (share) { importShare(share[1]); return; }
+    if (/#(d|join)=/.test(t)) { handleIncoming(t); return; }
     reviewImport(C.rowsToPlaces(C.textToRows(t), { tripStart: trip.start }), { source: '붙여넣은 내용' });
   };
   let dragDepth = 0;
@@ -560,6 +563,7 @@
     } catch (err) { toast(err.message || '백업 파일을 읽지 못했어요.'); }
   };
   $('#resetAll').onclick = () => {
+    if (syncer.token) { toast('함께 쓰는 중에는 모두 지울 수 없어요. 먼저 ‘이 기기 연결 해제’를 눌러 주세요.'); return; }
     if (!confirm('이 기기에 저장된 목록·체크·메모를 모두 지울까요? 되돌릴 수 없어요.')) return;
     trip = C.defaultTrip(); dev = { visited: {}, fav: {}, notes: {}, rate: dev.rate, bigText: dev.bigText, tiles: dev.tiles };
     save(); renderAll(); toast('모두 지웠어요.');
@@ -580,36 +584,118 @@
   function appURL() { return location.origin + location.pathname; }
   async function shareURL() { return appURL() + '#d=' + await C.encodeShare(trip); }
   $('#shareLink').onclick = async () => {
+    if (syncer.token) { sendInvite(); return; }
     if (!trip.places.length) { toast('보낼 장소가 없어요.'); return; }
     const url = await shareURL();
     $('#shareInfo').textContent = `링크 길이 ${url.length.toLocaleString()}자 · 카카오톡에 그대로 붙여넣어 보내세요.${url.length > 7000 ? ' 링크가 길어서 일부 메신저에서 잘릴 수 있어요. 그럴 땐 백업 파일을 보내 주세요.' : ''}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: trip.title, text: `${trip.title} 장소 목록`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     copyText(url, '공유 링크를 복사했어요. 카카오톡에 붙여넣어 보내세요.');
   };
-  $('#shareQR').onclick = async () => {
-    if (!trip.places.length) { toast('보낼 장소가 없어요.'); return; }
-    const url = await shareURL();
+  $('#shareQR').onclick = () => showQR();
+  async function showQR() {
+    const invite = !!syncer.token;
+    if (!invite && !trip.places.length) { toast('보낼 장소가 없어요.'); return; }
+    const url = invite ? syncer.inviteURL(appURL()) : await shareURL();
+    $('#qTitle').textContent = invite ? '초대 QR · 폰 카메라로 찍으세요' : '폰 카메라로 찍으세요';
     try {
       const qr = qrcode(0, 'L'); qr.addData(url, 'Byte'); qr.make();
       $('#qBox').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
-      $('#qInfo').textContent = '아이폰은 기본 카메라 앱으로 비추면 링크가 떠요. 열 때는 Safari를 쓰세요.';
+      $('#qInfo').textContent = (invite ? '찍은 폰이 같은 목록을 함께 쓰게 돼요. ' : '') + '아이폰은 기본 카메라 앱으로 비추면 링크가 떠요. 열 때는 Safari를 쓰세요.';
     } catch {
       $('#qBox').innerHTML = '<p>목록이 길어서 QR 하나에 담기지 않아요.</p>';
       $('#qInfo').textContent = '‘공유 링크 복사’로 카카오톡에 보내 주세요.';
     }
     openDialog('qr');
-  };
+  }
   async function importShare(code) {
     try {
       const shared = await C.decodeShare(code);
       reviewImport({ places: shared.places, issues: [], tripStart: shared.start }, { sharedTrip: shared, source: '공유 링크' });
     } catch (err) { toast(err.message || '공유 링크를 열지 못했어요.'); }
   }
-  $('#linkImport').onclick = () => { const v = $('#linkBox').value, m = v.match(/#d=([\w-]+)/); if (!m) { toast('받은 공유 링크 전체를 붙여넣어 주세요.'); return; } importShare(m[1]); };
+  // 받은 링크: 초대 링크(#join=)면 함께 쓰기에 참여, 공유 링크(#d=)면 목록 가져오기
+  function handleIncoming(text) {
+    const token = S.readToken(text);
+    if (token) { joinRoom(token); return true; }
+    const m = String(text || '').match(/#d=([\w-]+)/);
+    if (m) { importShare(m[1]); return true; }
+    toast('받은 링크 전체를 붙여넣어 주세요.'); return false;
+  }
+  $('#linkImport').onclick = () => handleIncoming($('#linkBox').value);
   $('#clipImport').onclick = async () => {
-    try { const t = await navigator.clipboard.readText(); const m = t.match(/#d=([\w-]+)/); if (!m) { toast('복사한 내용에 공유 링크가 없어요.'); return; } importShare(m[1]); }
-    catch { toast('붙여넣기 권한이 없어요. 아래 칸에 길게 눌러 붙여넣어 주세요.'); $('#linkBox').focus(); }
+    try { const t = await navigator.clipboard.readText(); if (!/#(d|join)=/.test(t)) { toast('복사한 내용에 받은 링크가 없어요.'); return; } handleIncoming(t); }
+    catch { toast('붙여넣기 권한이 없어요. 아래 칸에 길게 눌러 붙여넣어 주세요.'); selectTab('setup'); $('#linkBox').focus(); }
   };
+
+  /* ── 함께 쓰기 (동기화) ── */
+  const S = window.PocketSync;
+  const SYNC_KEY = 'shanghai-pocket-eunju-sync-v1', BEFORE_KEY = 'shanghai-pocket-eunju-before-join-v1';
+  function isEditing() {
+    const a = document.activeElement;
+    return $('#edit').open || $('#review').open || !!(a && (a.closest('#tripForm') || a.id === 'dNote'));
+  }
+  function afterRemote() {
+    saveLocal(); renderAll();
+    if ($('#detail').open) { if (getPlace(view.detailId)) openDetail(view.detailId); else closeDialog('detail'); }
+  }
+  function syncText(s) {
+    if (!s.connected) return '';
+    if (s.failed) return s.failed === '오프라인' ? `오프라인 · 연결되면 자동으로 보내요${s.pending ? ` (${s.pending}건 대기)` : ''}` : `연결 대기 · ${s.failed}`;
+    if (s.busy) return '동기화 중…';
+    if (s.pending) return `보낼 내용 ${s.pending}건`;
+    return '함께 쓰는 중 · 5초마다 새 내용 확인';
+  }
+  function renderSync(s) {
+    const text = syncText(s);
+    $('#syncPill').textContent = s.connected ? (s.failed ? '● 연결 대기' : s.busy || s.pending ? '● 동기화 중' : '● 함께 쓰는 중') : '';
+    $('#syncPill').classList.toggle('hidden', !s.connected);
+    $('#syncPill').classList.toggle('off', !!s.failed);
+    $('#syncStatus').textContent = s.connected ? text : '지금은 이 기기에만 저장돼요.';
+    $('#syncOff').classList.toggle('hidden', s.connected);
+    $('#syncOn').classList.toggle('hidden', !s.connected);
+    $('#syncCreate').disabled = s.busy;
+    $('#shareTitle').textContent = s.connected ? '다른 폰 초대하기' : '폰으로 보내기';
+    $('#shareDesc').textContent = s.connected ? '함께 쓰는 중이에요. 초대 링크나 QR을 받은 폰도 같은 목록을 보고 고칠 수 있어요.' : '지금 목록을 링크 하나로 만들어요. 카카오톡으로 보내고 폰에서 열면 그대로 들어가요. 각자 체크한 ‘다녀옴’과 내 메모는 지워지지 않아요.';
+    $('#shareLink').textContent = s.connected ? '초대 링크 보내기' : '공유 링크 복사';
+  }
+  syncer = S.createSync({
+    getState: () => ({ trip, visited: dev.visited, fav: dev.fav }),
+    applyState: s => { trip = s.trip; dev.visited = s.visited; dev.fav = s.fav; afterRemote(); },
+    sanitizeTrip: C.sanitizeTrip, storage: localStorage, storageKey: SYNC_KEY, onStatus: renderSync, isEditing,
+  });
+  async function sendInvite() {
+    const url = syncer.inviteURL(appURL());
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: trip.title, text: `${trip.title} · 함께 쓰기 초대`, url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    copyText(url, '초대 링크를 복사했어요. 카카오톡으로 보내 주세요.');
+  }
+  $('#syncCreate').onclick = async () => {
+    if (!trip.places.length && !confirm('목록이 비어 있어요. 그래도 함께 쓰기를 시작할까요?')) return;
+    try { await syncer.create(); toast('함께 쓰기를 시작했어요. 초대 링크를 보내 주세요.'); sendInvite(); }
+    catch (err) { toast(err.message || '시작하지 못했어요.'); }
+  };
+  $('#syncInvite').onclick = () => sendInvite();
+  $('#syncQR').onclick = () => showQR();
+  $('#syncNow').onclick = () => syncer.sync();
+  $('#syncLeave').onclick = () => {
+    if (syncer.pending && !confirm(`아직 못 보낸 내용이 ${syncer.pending}건 있어요. 그래도 연결을 해제할까요?`)) return;
+    if (!confirm('이 기기의 함께 쓰기 연결을 해제할까요? 지금 목록은 이 기기에 그대로 남고, 다른 폰에는 영향이 없어요.')) return;
+    syncer.leave(); toast('연결을 해제했어요.');
+  };
+  async function joinRoom(token) {
+    if (token === syncer.token) { toast('이미 함께 쓰는 목록이에요.'); syncer.sync(); return; }
+    if (syncer.pending && !confirm('지금 함께 쓰는 목록에 아직 못 보낸 내용이 있어요. 새 목록으로 바꿀까요?')) return;
+    if (trip.places.length && !syncer.token && !confirm('받은 초대 목록으로 바꿀까요? 이 기기의 지금 목록은 따로 보관해 둬요.')) return;
+    try {
+      if (!syncer.token) try { localStorage.setItem(BEFORE_KEY, JSON.stringify({ trip, dev })); } catch { /* 공간 부족 */ }
+      await syncer.join(token);
+      selectTab('places'); toast(`‘${trip.title}’ 함께 쓰기에 참여했어요.`);
+    } catch (err) { toast(err.message || '참여하지 못했어요.'); }
+  }
+  document.addEventListener('focusout', () => setTimeout(() => syncer.resume(), 150));
+  ['edit', 'review'].forEach(id => $('#' + id).addEventListener('close', () => setTimeout(() => syncer.resume(), 150)));
+  window.addEventListener('online', () => syncer.sync());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncer.sync(); });
+  setInterval(() => { if (!document.hidden) syncer.sync(); }, 5000);
 
   /* ── 아이폰·카카오톡 안내 ── */
   function renderBanner() {
@@ -619,7 +705,7 @@
     } else if (isIOS && !isStandalone && !dev.hideIosTip) {
       html = `<strong>아이폰 홈 화면에 추가해 두세요.</strong> 아래쪽 공유 버튼 <span aria-label="공유 아이콘">⬆︎</span> → ‘홈 화면에 추가’. Safari에서만 쓰면 7일 넘게 안 열었을 때 목록이 지워질 수 있어요.<div class="row"><button class="btn ghost" type="button" id="iosTipDone">알겠어요</button></div>`;
     } else if (isIOS && isStandalone && !trip.places.length) {
-      html = `<strong>홈 화면 앱은 Safari와 저장 공간이 따로예요.</strong> 받은 공유 링크를 길게 눌러 복사한 뒤 아래 버튼을 누르세요.<div class="row"><button class="btn primary" type="button" data-clip>복사한 링크 불러오기</button></div>`;
+      html = `<strong>홈 화면 앱은 Safari와 저장 공간이 따로예요.</strong> 카카오톡에서 받은 초대 링크를 길게 눌러 복사한 뒤 아래 버튼을 누르세요. 한 번만 하면 돼요.<div class="row"><button class="btn primary" type="button" data-clip>복사한 링크 불러오기</button></div>`;
     }
     b.innerHTML = html; b.classList.toggle('hidden', !html);
     $('#iosTipDone')?.addEventListener('click', () => { dev.hideIosTip = true; save(); renderBanner(); });
@@ -637,9 +723,8 @@
   document.documentElement.classList.toggle('big', !!dev.bigText);
   $('#bigText').checked = !!dev.bigText;
   $('#rate').value = dev.rate || '';
-  renderTalk(); renderAll();
-  const hashCode = location.hash.match(/^#d=([\w-]+)/);
-  if (hashCode && !isKakao) { importShare(hashCode[1]); history.replaceState(null, '', location.pathname + location.search); }
-  else if (hashCode && isKakao) { importShare(hashCode[1]); }
+  renderTalk(); renderAll(); syncer.start();
+  // 카카오톡 인앱 브라우저에서는 주소를 남겨 둬야 ‘Safari로 열기’로 같은 링크가 넘어간다
+  if (/^#(d|join)=/.test(location.hash)) { const incoming = location.hash; if (!isKakao) history.replaceState(null, '', location.pathname + location.search); handleIncoming(incoming); }
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
