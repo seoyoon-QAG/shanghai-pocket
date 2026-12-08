@@ -351,3 +351,8 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .map-radius .hint { font-size: .8rem; }
 .center-pin { width: 30px; height: 30px; border-radius: 50%; background: rgba(13,79,82,.18); border: 3px solid #0D4F52; box-shadow: 0 0 0 2px #fff; cursor: grab; position: relative; }
 .center-pin::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #0D4F52; }
+
+/* 검색: 찾은 칸 보여주기 */
+.place-hit { margin-top: 4px; font-size: .82rem; color: var(--ink); background: #FFF6DC; border-radius: 6px; padding: 3px 7px; overflow-wrap: anywhere; }
+.place-hit b { color: #6E4A00; font-weight: 700; margin-right: 2px; }
+.search-hidden { margin: -4px 0 12px; padding: 9px 12px; border-radius: var(--radius); background: #FFF3D6; color: #4A3200; font-size: .86rem; }

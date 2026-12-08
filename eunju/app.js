@@ -106,13 +106,13 @@
     return [...set];
   }
   function visiblePlaces() {
-    const q = view.q.trim().toLowerCase();
-    let list = trip.places.map((p, i) => ({ p, i })).filter(({ p }) =>
+    const q = view.q.trim();
+    let list = trip.places.map((p, i) => ({ p, i, hit: q ? C.matchPlace(p, q, dev.notes[p.id]) : null })).filter(({ p, hit }) =>
       (view.cat === '전체' || p.cat === view.cat) &&
       (!view.onlyFav || dev.fav[p.id]) &&
       (!view.hideVisited || !dev.visited[p.id]) &&
       (!view.onlyNoCoord || !C.hasCoord(p)) &&
-      (!q || [p.ko, p.zh, p.addr, p.memo, p.cat, dev.notes[p.id]].some(v => (v || '').toLowerCase().includes(q))));
+      (!q || hit));
     const o = usesDistance() && origin();
     if (o) list.forEach(x => { x.d = C.hasCoord(x.p) ? C.distanceM(o, x.p) : Infinity; });
     if (o && view.radius) list = list.filter(x => x.d <= view.radius);
@@ -132,7 +132,7 @@
     $('#cats').innerHTML = ['전체', ...cats].map(c => `<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${view.cat === c}">${c === '전체' ? '전체' : catIcon(c) + ' ' + esc(c)}<b>${c === '전체' ? trip.places.length : trip.places.filter(p => p.cat === c).length}</b></button>`).join('');
     const list = visiblePlaces();
     $('#emptyPlaces').classList.toggle('hidden', trip.places.length > 0);
-    $('#placeList').innerHTML = list.length ? list.map(({ p, d }) => {
+    $('#placeList').innerHTML = list.length ? list.map(({ p, d, hit }) => {
       const sub = [p.zh && p.ko ? esc(p.ko) : '', catIcon(p.cat) + ' ' + esc(p.cat)];
       if (p.id === view.center) sub.push('<span class="origin-tag">기준 장소</span>');
       else if (d != null && d !== Infinity) sub.push(fmtTrip(d));
@@ -140,9 +140,13 @@
       if (!p.zh) sub.push('<span class="warn">중국어 이름 없음</span>');
       if (dev.fav[p.id]) sub.unshift('<span class="fav-star">★</span>');
       return `<li class="place${dev.visited[p.id] ? ' visited' : ''}" style="${dayVars(p.day)}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(C.placeName(p))} 자세히">
-        <div class="place-main"><div class="place-zh${p.zh ? '' : ' ko-only'}"${p.zh ? ' lang="zh-CN"' : ''}>${esc(p.zh || p.ko || p.addr)}</div><div class="place-sub">${sub.filter(Boolean).join('<span aria-hidden="true">·</span>')}</div></div>
+        <div class="place-main"><div class="place-zh${p.zh ? '' : ' ko-only'}"${p.zh ? ' lang="zh-CN"' : ''}>${esc(p.zh || p.ko || p.addr)}</div><div class="place-sub">${sub.filter(Boolean).join('<span aria-hidden="true">·</span>')}</div>${hitLine(hit)}</div>
         <div class="place-side">${stopLabel(p)}<button type="button" class="show-mini" data-show="${p.id}">보여주기</button></div></li>`;
     }).join('') : (trip.places.length ? `<li class="hint">${view.radius && origin() ? `${esc(originName())}에서 ${fmtDist(view.radius)} 안에 있는 장소가 없어요. 반경을 넓혀 보세요.` : '조건에 맞는 장소가 없어요.'}</li>` : '');
+    // 검색어에는 맞는데 다른 조건 때문에 가려진 곳이 있으면 알려 준다
+    const q = view.q.trim(), hidden = q ? trip.places.filter(p => C.matchPlace(p, q, dev.notes[p.id])).length - list.length : 0;
+    $('#searchHidden').innerHTML = hidden > 0 ? `‘${esc(q)}’에 맞는 곳이 ${hidden}곳 더 있는데 분류·반경·체크 조건 때문에 가려졌어요. <button type="button" class="link-btn" id="clearFilters">조건 풀고 모두 보기</button>` : '';
+    $('#searchHidden').classList.toggle('hidden', hidden <= 0);
     const noCoord = trip.places.filter(p => !C.hasCoord(p)).length;
     $('#noCoordWrap').classList.toggle('hidden', !noCoord && !view.onlyNoCoord);
     $('#noCoordN').textContent = noCoord;
@@ -150,6 +154,22 @@
     renderNearBar(list.length);
     refreshSideMap();
   }
+  // 목록에 안 보이는 칸(메모·주소 등)에서 찾았으면 그 내용을 한 줄로 보여 준다
+  const SHOWN = new Set(['ko', 'zh', 'cat', 'day']);
+  function hitLine(hit) {
+    const h = hit && hit.hits.find(x => !SHOWN.has(x.k));
+    if (!h) return '';
+    const t = h.text.replace(/\s+/g, ' '), i = t.toLowerCase().indexOf(h.term.toLowerCase());
+    const from = i > 24 ? i - 18 : 0, part = t.slice(from, from + 60);
+    return `<div class="place-hit"><b>${esc(h.label)}</b> ${from ? '…' : ''}${esc(part)}${from + 60 < t.length ? '…' : ''}</div>`;
+  }
+  $('#searchHidden').addEventListener('click', e => {
+    if (!e.target.closest('#clearFilters')) return;
+    Object.assign(view, { cat: '전체', onlyFav: false, hideVisited: false, onlyNoCoord: false, radius: 0, center: null });
+    if (view.sort === 'near') view.sort = 'plan';
+    ['#onlyFav', '#hideVisited', '#onlyNoCoord'].forEach(s => { $(s).checked = false; });
+    renderAll();
+  });
   // 반경·가까운 순을 쓸 때 기준점과 결과를 알려 주는 줄
   function renderNearBar(count) {
     const bar = $('#nearStatus');
