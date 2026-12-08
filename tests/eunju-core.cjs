@@ -113,6 +113,23 @@ const C = require('../eunju/core.js');
   assert.ok(C.amapNavURL(yu).includes('to=121.492094,31.227203,'));
   assert.ok(C.amapMarkerURL(pearl).startsWith('https://uri.amap.com/search?keyword='), '좌표 없으면 검색');
   assert.equal(C.googleURL(yu), full);
+  // 고덕 앱 바로 열기 (dev=0: GCJ 좌표 그대로)
+  assert.equal(C.amapAppURL(yu, 'nav', 'ios'), 'iosamap://path?sourceApplication=shanghai-pocket&dlat=31.227203&dlon=121.492094&dname=' + encodeURIComponent('豫园') + '&dev=0&t=0');
+  assert.ok(C.amapAppURL(yu, 'nav', 'android').startsWith('amapuri://route/plan/?'));
+  assert.ok(C.amapAppURL(yu, 'view', 'ios').startsWith('iosamap://viewMap?') && C.amapAppURL(yu, 'view', 'ios').includes('lat=31.227203&lon=121.492094'));
+  assert.ok(C.amapAppURL(yu, 'view', 'android').startsWith('androidamap://viewMap?'));
+  assert.equal(C.amapAppURL(pearl, 'nav', 'ios'), 'iosamap://poi?sourceApplication=shanghai-pocket&name=' + encodeURIComponent('东方明珠'), '좌표 없으면 이름 검색');
+  assert.ok(C.amapAppURL(pearl, 'nav', 'android').startsWith('androidamap://poi?') );
+  // 걸어서 걸리는 시간, 장소 사이 거리
+  assert.equal(C.walkMinutes(750), 13);
+  const lg = C.legs([yu, bund, pearl]);
+  assert.equal(lg[0], null); assert.ok(lg[1] > 1000 && lg[1] < 2000, 'leg ' + lg[1]); assert.equal(lg[2], null, '좌표 없는 곳은 거리 없음');
+  // 구글맵 검색 링크는 좌표가 없다는 이유를 따로 알린다
+  const srch = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('人和馆·上海菜(静安寺店)');
+  assert.equal(C.parseMapLink(srch).search, true);
+  assert.equal(C.parseMapLink(full).search, undefined);
+  const sr = C.rowsToPlaces([C.TEMPLATE_HEADERS, ['런허관', '人和馆', '上海市静安区愚园路142号', '', srch]]);
+  assert.deepEqual(sr.issues[0].codes, ['search-link']);
   assert.ok(C.BOOKMARKLET.startsWith('javascript:'));
   new Function(C.BOOKMARKLET.slice('javascript:'.length)); // 문법 확인
 
