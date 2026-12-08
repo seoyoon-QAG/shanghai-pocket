@@ -17,4 +17,4 @@
    https://github.com/kazuhikoarase/qrcode-generator/blob/master/LICENSE
 
 GCJ-02 ↔ WGS-84 변환식은 널리 공개된 eviltransform 계열 공식을 core.js에 직접 구현했습니다.
-지도 배경: Esri World Street Map, 고덕(AutoNavi) 타일. 각 서비스의 이용 약관을 따릅니다.
+지도 배경: 고덕(AutoNavi) 타일(영문·중국어). 각 서비스의 이용 약관을 따릅니다.
