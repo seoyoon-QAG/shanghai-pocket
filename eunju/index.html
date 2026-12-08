@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0D4F52">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="상하이 포켓">
+<meta name="format-detection" content="telephone=no">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://server.arcgisonline.com https://*.is.autonavi.com; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>상하이 포켓</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<div class="app">
+  <header class="top">
+    <div class="trip">
+      <h1 id="tripTitle">은주와 어머니의 상하이</h1>
+      <p id="tripMeta" class="trip-meta"></p>
+    </div>
+    <button id="hotelBtn" class="hotel-btn hidden" type="button"><span aria-hidden="true">🛏</span> 숙소로 가기</button>
+  </header>
+
+  <nav class="tabs" aria-label="화면 이동">
+    <button type="button" data-tab="places" aria-current="page"><span class="ico" aria-hidden="true">📍</span>장소</button>
+    <button type="button" data-tab="plan"><span class="ico" aria-hidden="true">🚇</span>일정</button>
+    <button type="button" data-tab="map"><span class="ico" aria-hidden="true">🗺</span>지도</button>
+    <button type="button" data-tab="talk"><span class="ico" aria-hidden="true">💬</span>회화</button>
+    <button type="button" data-tab="setup"><span class="ico" aria-hidden="true">⚙︎</span>준비</button>
+  </nav>
+
+  <main id="main" tabindex="-1">
+    <div id="banner" class="banner hidden" role="status"></div>
+    <!-- 장소 -->
+    <section id="tab-places" class="tab" aria-labelledby="h-places">
+      <h2 id="h-places" class="sr">장소</h2>
+      <div class="places-layout">
+        <div class="places-col">
+          <div class="toolbar">
+            <label class="search"><span class="sr">장소 검색</span><input id="search" type="search" placeholder="이름·주소·메모 검색" autocomplete="off"></label>
+            <button id="addPlace" class="btn ghost" type="button">＋ 추가</button>
+          </div>
+          <div id="cats" class="chips" role="group" aria-label="분류"></div>
+          <div class="filters">
+            <label class="toggle"><input id="onlyFav" type="checkbox"> ★ 즐겨찾기만</label>
+            <label class="toggle"><input id="hideVisited" type="checkbox"> 다녀온 곳 숨기기</label>
+            <label class="sort"><span class="sr">정렬</span>
+              <select id="sort"><option value="plan">일정 순</option><option value="near">가까운 순</option><option value="name">이름 순</option></select>
+            </label>
+          </div>
+          <p id="nearStatus" class="hint hidden" role="status"></p>
+          <ul id="placeList" class="place-list"></ul>
+          <div id="emptyPlaces" class="empty hidden">
+            <p class="empty-title">아직 저장한 장소가 없어요</p>
+            <p>엑셀로 정리한 목록을 올리거나, 구글맵 링크를 붙여넣어 시작하세요.</p>
+            <div class="row">
+              <button class="btn primary" type="button" data-go="import">엑셀·링크 가져오기</button>
+              <button class="btn ghost" type="button" data-action="template">엑셀 양식 받기</button>
+            </div>
+          </div>
+        </div>
+        <aside class="side-map" aria-label="장소 지도 미리보기"><div id="sideMap" class="map"></div></aside>
+      </div>
+    </section>
+
+    <!-- 일정 -->
+    <section id="tab-plan" class="tab hidden" aria-labelledby="h-plan">
+      <div class="section-head">
+        <h2 id="h-plan">일정</h2>
+        <p class="hint">일차마다 지하철 노선처럼 순서대로 보여 줘요. ▲▼로 순서를 바꿀 수 있어요.</p>
+      </div>
+      <div id="dayLines" class="day-lines"></div>
+    </section>
+
+    <!-- 지도 -->
+    <section id="tab-map" class="tab hidden" aria-labelledby="h-map">
+      <h2 id="h-map" class="sr">지도</h2>
+      <div class="map-bar">
+        <label><span class="sr">일차</span><select id="mapDay"></select></label>
+        <label><span class="sr">배경 지도</span><select id="tiles"><option value="esri">영문 지도</option><option value="amap">고덕 지도 (중국어)</option></select></label>
+        <button id="locate" class="btn ghost" type="button">◎ 내 위치</button>
+      </div>
+      <div id="bigMap" class="map big"></div>
+      <p class="hint map-note">지도는 위치 확인용이에요. 실제 길찾기는 장소를 눌러 ‘고덕 길찾기’를 사용하세요.</p>
+    </section>
+
+    <!-- 회화 -->
+    <section id="tab-talk" class="tab hidden" aria-labelledby="h-talk">
+      <div class="section-head">
+        <h2 id="h-talk">보여주는 중국어</h2>
+        <p class="hint">문장을 누르면 크게 보여 줘요. 화면을 상대에게 보여 주세요.</p>
+      </div>
+      <div id="phrases" class="phrases"></div>
+      <div class="panel">
+        <h3>환율 계산</h3>
+        <div class="calc">
+          <label>위안 (¥)<input id="cny" type="number" inputmode="decimal" min="0" step="any" placeholder="100"></label>
+          <span class="calc-eq" aria-hidden="true">=</span>
+          <label>원 (₩)<input id="krw" type="number" inputmode="decimal" min="0" step="any" placeholder=""></label>
+        </div>
+        <label class="rate">1위안 = <input id="rate" type="number" inputmode="decimal" min="1" step="any"> 원 <small>출발 전에 오늘 환율로 고쳐 두세요.</small></label>
+      </div>
+      <div class="panel sos">
+        <h3>긴급 연락처</h3>
+        <ul class="sos-list">
+          <li><a href="tel:110">110</a> 경찰</li>
+          <li><a href="tel:120">120</a> 구급차</li>
+          <li><a href="tel:119">119</a> 화재</li>
+          <li><a href="tel:+82232100404">+82-2-3210-0404</a> 영사콜센터 (24시간, 한국어)</li>
+          <li><a href="tel:+862162955000">+86-21-6295-5000</a> 주상하이 대한민국 총영사관 · <span lang="zh-CN" class="zh">上海市长宁区万山路60号</span></li>
+        </ul>
+        <p class="hint">총영사관 번호와 주소는 출발 전에 외교부 누리집에서 한 번 더 확인하세요.</p>
+      </div>
+    </section>
+
+    <!-- 준비 -->
+    <section id="tab-setup" class="tab hidden" aria-labelledby="h-setup">
+      <div class="section-head"><h2 id="h-setup">준비</h2></div>
+
+      <div class="panel" id="import">
+        <h3>장소 가져오기</h3>
+        <p>PC에서 엑셀 파일을 올리면 목록이 한 번에 만들어져요. 구글맵 링크가 있으면 좌표도 자동으로 읽어요.</p>
+        <div class="row">
+          <label class="btn primary file-btn">엑셀·CSV 파일 올리기<input id="fileInput" type="file" accept=".xlsx,.xls,.csv,.ods,.numbers,.tsv,.txt"></label>
+          <button class="btn ghost" type="button" data-action="template">엑셀 양식 받기</button>
+        </div>
+        <div id="dropZone" class="drop" hidden>여기에 파일을 놓으세요</div>
+        <details class="paste">
+          <summary>엑셀에서 복사해 붙여넣기 · 구글맵 링크 여러 개 넣기</summary>
+          <textarea id="pasteBox" rows="6" placeholder="엑셀에서 머리글 줄까지 함께 복사해 붙여넣거나, 구글맵 링크를 한 줄에 하나씩 넣으세요."></textarea>
+          <button id="pasteImport" class="btn ghost" type="button">붙여넣은 내용 읽기</button>
+        </details>
+      </div>
+
+      <div class="panel">
+        <h3>폰으로 보내기</h3>
+        <p>지금 목록을 링크 하나로 만들어요. 카카오톡으로 보내고 폰에서 열면 그대로 들어가요. 각자 체크한 ‘다녀옴’과 내 메모는 지워지지 않아요.</p>
+        <div class="row">
+          <button id="shareLink" class="btn primary" type="button">공유 링크 복사</button>
+          <button id="shareQR" class="btn ghost" type="button">QR 코드 보기</button>
+        </div>
+        <p id="shareInfo" class="hint" role="status"></p>
+      </div>
+
+      <div class="panel" id="receive">
+        <h3>받은 공유 링크로 불러오기</h3>
+        <p>카카오톡으로 받은 링크를 눌러 열면 바로 들어가요. 아이폰 홈 화면 앱처럼 링크가 안 열리는 곳에서는 링크를 길게 눌러 복사한 뒤 여기서 불러오세요.</p>
+        <div class="row">
+          <button id="clipImport" class="btn primary" type="button">복사한 링크 불러오기</button>
+        </div>
+        <label class="link-paste"><span class="sr">공유 링크 붙여넣기</span><input id="linkBox" placeholder="https://…#d=… 링크를 붙여넣으세요" autocomplete="off"></label>
+        <button id="linkImport" class="btn ghost" type="button">붙여넣은 링크 불러오기</button>
+      </div>
+
+      <div class="panel">
+        <h3>여행 정보</h3>
+        <form id="tripForm" class="grid-form">
+          <label class="full">제목<input name="title" maxlength="60"></label>
+          <label class="full">함께 가는 사람<input name="travelers" maxlength="80" placeholder="은주 · 어머니"></label>
+          <label>첫째 날<input name="start" type="date"></label>
+          <label>여행 일수<input name="days" type="number" min="1" max="30"></label>
+          <div class="full row"><button class="btn primary" type="submit">여행 정보 저장</button></div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h3>구글맵에서 좌표 가져오기</h3>
+        <ol class="steps">
+          <li><strong>PC 구글맵</strong>에서 장소를 눌러 연 뒤, 주소창의 링크를 복사해 엑셀 ‘구글맵 링크’ 칸에 붙여넣으세요. 좌표와 장소명은 올릴 때 자동으로 읽어요.</li>
+          <li>또는 지도에서 원하는 지점을 <strong>마우스 오른쪽 버튼</strong>으로 누르면 맨 위에 <code>31.23, 121.47</code> 같은 숫자가 보여요. 누르면 복사되니 ‘좌표’ 칸에 붙여넣으세요.</li>
+          <li>폰 공유 버튼으로 만든 <code>maps.app.goo.gl</code> 짧은 링크에는 좌표가 없어요. PC에서 그 링크를 열고, 바뀐 주소창 링크를 다시 복사해 주세요.</li>
+        </ol>
+        <div class="bookmarklet">
+          <p><strong>한 번에 복사 버튼 (PC 크롬·엣지)</strong> 아래 버튼을 북마크바로 끌어다 놓으세요. 구글맵에서 장소를 연 상태로 누르면 이름·주소·좌표·링크가 엑셀 한 줄로 복사돼요. 엑셀 양식의 빈 줄 첫 칸에 붙여넣으면 끝이에요.</p>
+          <a id="bookmarklet" class="btn ghost" href="#">📌 구글맵 → 엑셀 한 줄</a>
+          <p class="hint">구글맵 화면 구조가 바뀌면 이름·주소는 비어 있을 수 있어요. 좌표와 링크는 주소창에서 읽어요.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>화면</h3>
+        <label class="toggle big-toggle"><input id="bigText" type="checkbox"> 글씨 크게 보기</label>
+      </div>
+
+      <div class="panel">
+        <h3>백업</h3>
+        <div class="row">
+          <button id="exportXlsx" class="btn ghost" type="button">엑셀로 내려받기</button>
+          <button id="exportJson" class="btn ghost" type="button">백업 파일 저장</button>
+          <label class="btn ghost file-btn">백업 파일 열기<input id="jsonInput" type="file" accept=".json,application/json"></label>
+        </div>
+        <p class="hint">이 기기 브라우저에 자동 저장돼요. 브라우저 데이터를 지우면 사라지니, 여행 전에 백업 파일을 한 번 저장해 두세요.</p>
+        <button id="resetAll" class="btn danger" type="button">이 기기의 목록 모두 지우기</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 장소 상세 -->
+<dialog id="detail" class="sheet" aria-labelledby="dTitle">
+  <div class="sheet-inner">
+    <button class="close" type="button" data-close aria-label="닫기">✕</button>
+    <div class="d-head">
+      <p id="dBadges" class="badges"></p>
+      <h2 id="dTitle" class="d-zh" lang="zh-CN"></h2>
+      <p id="dKo" class="d-ko"></p>
+      <p id="dAddr" class="d-addr" lang="zh-CN"></p>
+    </div>
+    <button id="dShow" class="btn show" type="button">기사님께 보여주기</button>
+    <div class="d-actions">
+      <a id="dNav" class="btn primary" target="_blank" rel="noopener">고덕 길찾기</a>
+      <a id="dAmap" class="btn ghost" target="_blank" rel="noopener">고덕에서 보기</a>
+      <button id="dCopyName" class="btn ghost" type="button">이름 복사</button>
+      <button id="dCopyAddr" class="btn ghost" type="button">주소 복사</button>
+      <button id="dCopyBoth" class="btn ghost wide" type="button">이름+주소 복사 (디디·택시앱용)</button>
+    </div>
+    <dl id="dInfo" class="d-info"></dl>
+    <div class="d-links" id="dLinks"></div>
+    <div class="d-mine">
+      <div class="row">
+        <button id="dFav" class="btn ghost" type="button" aria-pressed="false">☆ 즐겨찾기</button>
+        <button id="dVisited" class="btn ghost" type="button" aria-pressed="false">다녀옴 표시</button>
+      </div>
+      <label>내 메모 <small>이 폰에만 저장돼요</small><textarea id="dNote" rows="2" maxlength="500" placeholder="예: 2층 창가 자리 좋음"></textarea></label>
+    </div>
+    <div class="row d-edit">
+      <button id="dEdit" class="btn ghost" type="button">정보 고치기</button>
+      <button id="dDelete" class="btn danger" type="button">삭제</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 기사님께 보여주기 / 문장 크게 -->
+<dialog id="show" class="show-screen" aria-label="크게 보기">
+  <div class="show-inner">
+    <p id="sLead" class="s-lead" lang="zh-CN"></p>
+    <p id="sMain" class="s-main" lang="zh-CN"></p>
+    <p id="sSub" class="s-sub" lang="zh-CN"></p>
+    <p id="sPinyin" class="s-pinyin"></p>
+    <p id="sKo" class="s-ko"></p>
+    <div class="row s-actions">
+      <button id="sCopy" class="btn ghost" type="button">복사</button>
+      <button class="btn primary" type="button" data-close>닫기</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- 장소 편집 -->
+<dialog id="edit" class="sheet" aria-labelledby="eTitle">
+  <form id="editForm" class="sheet-inner grid-form" method="dialog">
+    <button class="close" type="button" data-close aria-label="닫기">✕</button>
+    <h2 id="eTitle" class="full">장소 추가</h2>
+    <label class="full paste-link">구글맵 링크나 좌표 붙여넣기
+      <input name="quick" placeholder="https://www.google.com/maps/place/… 또는 31.2272, 121.4921" autocomplete="off">
+      <small id="quickInfo">붙여넣으면 이름과 좌표를 자동으로 채워요.</small>
+    </label>
+    <label>한국어 이름<input name="ko" maxlength="120" placeholder="예원"></label>
+    <label>중국어 이름 (간체)<input name="zh" maxlength="120" lang="zh-CN" placeholder="豫园"></label>
+    <label class="full">중국어 주소<input name="addr" maxlength="300" lang="zh-CN" placeholder="上海市黄浦区福佑路168号"></label>
+    <label>위도<input name="lat" inputmode="decimal" placeholder="31.227203"></label>
+    <label>경도<input name="lng" inputmode="decimal" placeholder="121.492094"></label>
+    <label>분류<input name="cat" list="catList" maxlength="20"></label>
+    <datalist id="catList"></datalist>
+    <label>일차<select name="day"></select></label>
+    <label>영업시간<input name="hours" maxlength="120" placeholder="10:00–22:00"></label>
+    <label>전화<input name="phone" maxlength="40" inputmode="tel"></label>
+    <label class="full">메모 (함께 공유)<textarea name="memo" rows="3" maxlength="1000"></textarea></label>
+    <label class="full">구글맵 링크<input name="link" inputmode="url"></label>
+    <label class="full">출처 링크 (유튜브·인스타 등)<input name="src" inputmode="url"></label>
+    <p class="hint full">중국어 이름·주소는 PC에서 복사해 넣는 게 가장 정확해요. 중국어 칸이 비면 기사님 화면에 한국어가 나와요.</p>
+    <div class="full row">
+      <button class="btn primary" type="submit" value="save">저장</button>
+      <button class="btn ghost" type="button" data-close>취소</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 가져오기 확인 -->
+<dialog id="review" class="sheet" aria-labelledby="rTitle">
+  <div class="sheet-inner">
+    <button class="close" type="button" data-close aria-label="닫기">✕</button>
+    <h2 id="rTitle">가져오기 확인</h2>
+    <div id="rSummary" class="r-summary"></div>
+    <div id="rIssues" class="r-issues"></div>
+    <fieldset class="r-mode">
+      <legend>기존 목록은 어떻게 할까요?</legend>
+      <label><input type="radio" name="mode" value="merge" checked> 기존 목록에 더하기 (같은 장소는 새 정보로 갱신)</label>
+      <label><input type="radio" name="mode" value="replace"> 새 목록으로 바꾸기</label>
+    </fieldset>
+    <div class="row">
+      <button id="rApply" class="btn primary" type="button">가져오기</button>
+      <button class="btn ghost" type="button" data-close>취소</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- QR -->
+<dialog id="qr" class="sheet narrow" aria-labelledby="qTitle">
+  <div class="sheet-inner">
+    <button class="close" type="button" data-close aria-label="닫기">✕</button>
+    <h2 id="qTitle">폰 카메라로 찍으세요</h2>
+    <div id="qBox" class="qr-box"></div>
+    <p id="qInfo" class="hint"></p>
+  </div>
+</dialog>
+
+<!-- 복사 실패 시 -->
+<dialog id="copyFallback" class="sheet narrow" aria-labelledby="cTitle">
+  <div class="sheet-inner">
+    <button class="close" type="button" data-close aria-label="닫기">✕</button>
+    <h2 id="cTitle">길게 눌러 복사하세요</h2>
+    <textarea id="copyText" rows="5" readonly></textarea>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/leaflet.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

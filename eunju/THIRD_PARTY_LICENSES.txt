@@ -1,0 +1,20 @@
+상하이 포켓 · 은주 에디션에 포함된 외부 라이브러리
+
+1. Leaflet 1.9.4 (vendor/leaflet.js, vendor/leaflet.css)
+   BSD 2-Clause License
+   Copyright (c) 2010-2023, Volodymyr Agafonkin
+   Copyright (c) 2010-2011, CloudMade
+   https://github.com/Leaflet/Leaflet/blob/main/LICENSE
+
+2. SheetJS Community Edition 0.20.3 (vendor/xlsx.full.min.js)
+   Apache License 2.0
+   Copyright (C) 2013-present SheetJS LLC
+   https://git.sheetjs.com/sheetjs/sheetjs/src/branch/master/LICENSE
+
+3. qrcode-generator 1.4.4 (vendor/qrcode.js)
+   MIT License
+   Copyright (c) 2009 Kazuhiko Arase
+   https://github.com/kazuhikoarase/qrcode-generator/blob/master/LICENSE
+
+GCJ-02 ↔ WGS-84 변환식은 널리 공개된 eviltransform 계열 공식을 core.js에 직접 구현했습니다.
+지도 배경: Esri World Street Map, 고덕(AutoNavi) 타일. 각 서비스의 이용 약관을 따릅니다.
