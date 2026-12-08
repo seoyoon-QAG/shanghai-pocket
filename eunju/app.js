@@ -52,10 +52,13 @@
 
   /* ── 반경 기준점 ── */
   function origin() {
-    if (view.center) { const p = getPlace(view.center); if (C.hasCoord(p)) return p; view.center = null; }
+    const c = view.center;
+    if (c && typeof c === 'object') return c; // 지도에서 찍은 곳 {lat,lng} (GCJ-02)
+    if (c) { const p = getPlace(c); if (C.hasCoord(p)) return p; view.center = null; }
     return view.me;
   }
-  const originName = () => { const p = view.center && getPlace(view.center); return p ? C.placeName(p) : '내 위치'; };
+  const originName = () => { const c = view.center; if (c && typeof c === 'object') return '지도에서 찍은 곳'; const p = c && getPlace(c); return p ? C.placeName(p) : '내 위치'; };
+  const RADII = [300, 500, 1000, 2000, 5000];
   const usesDistance = () => view.sort === 'near' || view.radius > 0;
 
   /* ── 머리 ── */
@@ -156,7 +159,7 @@
     const text = view.radius ? `<strong>${name}</strong>에서 ${fmtDist(view.radius)} 안 · ${count}곳` : `<strong>${name}</strong>에서 가까운 순`;
     const btns = [];
     if (view.center) btns.push('<button type="button" class="link-btn" data-near="me">내 위치 기준으로</button>');
-    if (view.radius) btns.push('<button type="button" class="link-btn" data-near="map">지도로 보기</button>');
+    if (view.radius) btns.push(`<button type="button" class="link-btn" data-near="map">${typeof view.center === 'object' && view.center ? '지도에서 옮기기' : '지도로 보기'}</button>`);
     btns.push('<button type="button" class="link-btn" data-near="off">끄기</button>');
     bar.innerHTML = `<span>${text} <small>(직선거리)</small></span><span class="near-btns">${btns.join('')}</span>`;
     bar.classList.remove('hidden');
@@ -427,6 +430,11 @@
     map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
     const m = { map, tiles: null, layer: L.layerGroup().addTo(map), me: null, fitted: '' };
     maps[key] = m; setTiles(m);
+    if (key === 'big') {
+      let hadPopup = false;
+      map.on('preclick', () => { hadPopup = !!el.querySelector('.leaflet-popup'); });
+      map.on('click', e => { if (view.mapDay === 'near' && !hadPopup) moveCenter(e.latlng); });
+    }
     map.on('popupopen', e => { const b = e.popup.getElement().querySelector('[data-pop]'); if (b) b.onclick = () => openDetail(b.dataset.pop); });
     return m;
   }
@@ -459,19 +467,32 @@
     if (o && view.radius && (key === 'side' ? usesDistance() : view.mapDay === 'near')) {
       const c = L.circle(toMap(o), { radius: view.radius, color: '#0D4F52', weight: 1.5, fillColor: '#0D4F52', fillOpacity: .07, interactive: false }).addTo(m.layer);
       bounds = bounds ? bounds.extend(c.getBounds()) : c.getBounds();
+      if (typeof view.center === 'object' && view.center) {
+        const mk = L.marker(toMap(o), { draggable: key === 'big', keyboard: false, title: '반경 기준 (끌어서 옮기기)', icon: L.divIcon({ className: '', html: '<div class="center-pin"></div>', iconSize: [30, 30], iconAnchor: [15, 15] }) }).addTo(m.layer);
+        mk.on('dragend', () => moveCenter(mk.getLatLng()));
+      }
     }
     // 일차 동선: 흰 테두리 + 노선색 실선
     if (key === 'big' && isDay(view.mapDay)) {
       const route = C.dayPlaces(trip.places, Number(view.mapDay)).filter(C.hasCoord).map(toMap);
       if (route.length > 1) {
-        L.polyline(route, { color: '#fff', weight: 9, opacity: .9, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m.layer);
-        L.polyline(route, { color: DAY_COLORS[(Number(view.mapDay) - 1) % 10][0], weight: 5, opacity: .95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m.layer);
+        L.polyline(route, { color: '#fff', weight: 5.5, opacity: .85, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m.layer);
+        L.polyline(route, { color: DAY_COLORS[(Number(view.mapDay) - 1) % 10][0], weight: 3, opacity: .95, lineCap: 'round', lineJoin: 'round', interactive: false }).addTo(m.layer);
       }
     }
     if (view.me) { L.marker(meLL(), { icon: L.divIcon({ className: '', html: '<div class="me-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }), interactive: false }).addTo(m.layer); }
     if (key === 'big') renderRouteInfo();
-    const sig = (bounds ? bounds.toBBoxString() : '') + view.radius;
+    // 반경 보기에서는 기준점을 옮겨도 화면이 튀지 않게, 반경을 바꿀 때만 다시 맞춘다
+    const sig = key === 'big' && view.mapDay === 'near' ? 'near' + view.radius : (bounds ? bounds.toBBoxString() : '') + view.radius;
     if ((fit || sig !== m.fitted) && bounds) { m.map.fitBounds(bounds.pad(0.12), { maxZoom: 17 }); m.fitted = sig; }
+  }
+  const fromMap = ll => { if (!tileWgs()) return { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6) }; const g = C.wgsToGcj(ll.lat, ll.lng); return { lat: +g.lat.toFixed(6), lng: +g.lng.toFixed(6) }; };
+  function moveCenter(ll) { view.center = fromMap(ll); if (view.sort !== 'near') view.sort = 'near'; renderAll(); }
+  // 반경 보기 켜기: 기준이 없으면 지금 지도 가운데를 기준으로
+  function startNear() {
+    if (!view.radius) view.radius = 1000;
+    if (!origin()) view.center = maps.big ? fromMap(maps.big.map.getCenter()) : { lat: 31.2304, lng: 121.4737 };
+    view.sort = 'near'; view.mapDay = 'near';
   }
   function renderRouteInfo() {
     const d = view.mapDay, el = $('#routeInfo');
@@ -485,6 +506,8 @@
       const list = mapPlaces('big'), on = list.filter(C.hasCoord).length;
       if (on < list.length) text = `${list.length}곳 중 ${on}곳이 지도에 있어요. 좌표 없는 곳은 장소를 눌러 ‘좌표 채우기’로 넣을 수 있어요.`;
     }
+    $('#mapRadius').classList.toggle('hidden', d !== 'near');
+    $('#mapRadius .chips').innerHTML = RADII.map(r => `<button type="button" class="chip" data-r="${r}" aria-pressed="${view.radius === r}">${fmtDist(r)}</button>`).join('') + '<button type="button" class="chip" data-r="0">끄기</button>';
     el.textContent = text; el.classList.toggle('hidden', !text);
   }
   function refreshSideMap() {
@@ -496,12 +519,22 @@
     const chips = [['all', '모든 장소', '']];
     for (let d = 1; d <= trip.days; d++) chips.push([String(d), `${d}일차`, dayVars(d)]);
     if (trip.places.some(p => !p.day)) chips.push(['none', '일차 미정', '']);
-    if (view.radius && origin()) chips.push(['near', `반경 ${fmtDist(view.radius)}`, '']);
+    chips.push(['near', view.radius && origin() ? `◎ 반경 ${fmtDist(view.radius)}` : '◎ 반경 보기', '']);
     if (!chips.some(c => c[0] === String(view.mapDay))) view.mapDay = 'all';
     $('#mapDays').innerHTML = chips.map(([v, label, st]) => `<button type="button" class="chip${st ? ' day-chip' : ''}" data-md="${v}" style="${st}" aria-pressed="${String(view.mapDay) === v}">${st ? '<i class="swatch" aria-hidden="true"></i>' : ''}${label}</button>`).join('');
     $('#tiles').value = dev.tiles;
   }
-  $('#mapDays').onclick = e => { const b = e.target.closest('[data-md]'); if (!b) return; view.mapDay = b.dataset.md; renderMapControls(); drawMap('big', true); };
+  $('#mapDays').onclick = e => {
+    const b = e.target.closest('[data-md]'); if (!b) return;
+    if (b.dataset.md === 'near') { startNear(); renderAll(); drawMap('big', true); return; }
+    view.mapDay = b.dataset.md; renderMapControls(); drawMap('big', true);
+  };
+  $('#mapRadius').onclick = e => {
+    const b = e.target.closest('[data-r]'); if (!b) return;
+    const r = Number(b.dataset.r);
+    if (!r) { view.radius = 0; view.center = null; if (view.sort === 'near') view.sort = 'plan'; view.mapDay = 'all'; renderAll(); drawMap('big', true); return; }
+    view.radius = r; renderAll();
+  };
   $('#tiles').onchange = e => { dev.tiles = e.target.value; save(); for (const k in maps) { setTiles(maps[k]); drawMap(k, true); } };
   $('#locate').onclick = () => locate(() => { drawMap('big'); if (maps.big) maps.big.map.setView(meLL(), 16); });
 

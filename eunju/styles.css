@@ -344,3 +344,10 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .line-map { margin-left: auto; flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: .82rem; font-weight: 700; color: var(--river); cursor: pointer; }
 .line-head .today + .line-map { margin-left: 6px; }
 .st-leg { font-size: .76rem; color: var(--muted); margin-bottom: 2px; }
+
+/* 지도에서 찍은 반경 기준 */
+.map-radius { margin: -4px 0 10px; }
+.map-radius .chips { padding: 0 0 4px; }
+.map-radius .hint { font-size: .8rem; }
+.center-pin { width: 30px; height: 30px; border-radius: 50%; background: rgba(13,79,82,.18); border: 3px solid #0D4F52; box-shadow: 0 0 0 2px #fff; cursor: grab; position: relative; }
+.center-pin::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: #0D4F52; }
