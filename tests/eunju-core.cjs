@@ -124,6 +124,16 @@ const C = require('../eunju/core.js');
   assert.equal(C.walkMinutes(750), 13);
   const lg = C.legs([yu, bund, pearl]);
   assert.equal(lg[0], null); assert.ok(lg[1] > 1000 && lg[1] < 2000, 'leg ' + lg[1]); assert.equal(lg[2], null, '좌표 없는 곳은 거리 없음');
+  // 검색: 모든 칸, 띄어쓰기·한글 표기 차이·초성·전각 무시, 모든 낱말이 맞아야 일치
+  const lai = { ko: '라이라이 샤오룽 톈진루점', zh: '莱莱小笼·乔艾(天津路店)', memo: '게살 샤오룽바오 추천. 난징동루·인민광장 근처', cat: '맛집', addr: '上海市黄浦区天津路506号', day: 2, hours: '10:00-21:00' };
+  assert.equal(C.matchPlace(lai, '샤오롱바오', '').hits[0].k, 'memo', '롱/룽 표기 차이');
+  assert.ok(C.matchPlace(lai, '인민 광장', ''), '띄어쓰기 차이');
+  assert.equal(C.matchPlace(lai, 'ㅅㅇㄹ', '').hits[0].k, 'ko', '초성');
+  assert.equal(C.matchPlace(lai, '小笼', '').hits[0].k, 'zh');
+  assert.equal(C.matchPlace(lai, '창가', '2층 창가 자리').hits[0].k, 'note', '내 메모');
+  assert.equal(C.matchPlace(lai, '１０：００', '').hits[0].k, 'hours', '전각');
+  assert.equal(C.matchPlace(lai, '홍샤오러우', ''), null);
+  assert.equal(C.matchPlace(lai, '게살 홍샤오', ''), null, '낱말 하나라도 없으면 불일치');
   // 구글맵 검색 링크는 좌표가 없다는 이유를 따로 알린다
   const srch = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('人和馆·上海菜(静安寺店)');
   assert.equal(C.parseMapLink(srch).search, true);

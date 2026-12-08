@@ -409,6 +409,45 @@
     return places;
   }
 
+  /* ── 검색: 저장된 모든 칸, 띄어쓰기·표기 차이 무시 ── */
+  const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  // 중국 지명·음식 한글 표기가 사람마다 달라서(샤오롱/샤오룽, 쭝/중, 쟈/자) 비슷한 모음·된소리를 같게 본다
+  const L_MAP = [0, 0, 2, 3, 3, 5, 6, 7, 7, 9, 9, 11, 12, 12, 14, 15, 16, 17, 18];
+  const V_MAP = [0, 5, 0, 5, 4, 5, 4, 5, 8, 9, 15, 15, 8, 8, 14, 15, 16, 8, 18, 19, 20];
+  function searchKey(s) {
+    return String(s ?? '').normalize('NFC').replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).toLowerCase()
+      .replace(/[\s　·・,，.。;；:：!！?？'"“”‘’()（）\[\]【】{}\/\\-_~|]+/g, '');
+  }
+  function looseKey(s) {
+    let o = '';
+    for (const ch of searchKey(s)) {
+      const c = ch.charCodeAt(0) - 0xAC00;
+      if (c >= 0 && c < 11172) { const L = c / 588 | 0, V = (c % 588) / 28 | 0, T = c % 28; o += String.fromCharCode(0xAC00 + L_MAP[L] * 588 + V_MAP[V] * 28 + T); }
+      else o += ch;
+    }
+    return o;
+  }
+  function choKey(s) { let o = ''; for (const ch of searchKey(s)) { const c = ch.charCodeAt(0) - 0xAC00; o += c >= 0 && c < 11172 ? CHO[c / 588 | 0] : ch; } return o; }
+  const SEARCH_FIELDS = [['ko', '한국어 이름'], ['zh', '중국어 이름'], ['cat', '분류'], ['memo', '메모'], ['note', '내 메모'], ['addr', '주소'], ['hours', '영업시간'], ['phone', '전화']];
+  /* 검색어를 띄어쓰기로 나눠 모든 낱말이 어느 칸에든 있으면 일치. 초성(ㅅㄹㅂ)만 쳐도 찾는다.
+     반환: null(불일치) 또는 { hits: [{k, label, text}] } */
+  function matchPlace(p, query, note) {
+    const terms = String(query || '').trim().split(/\s+/).filter(Boolean);
+    if (!terms.length) return { hits: [] };
+    const vals = SEARCH_FIELDS.map(([k, label]) => ({ k, label, text: String((k === 'note' ? note : p[k]) ?? '') }));
+    if (p.day) vals.push({ k: 'day', label: '일차', text: `${p.day}일차` });
+    vals.forEach(v => { v.loose = looseKey(v.text); v.cho = choKey(v.text); });
+    const hits = [];
+    for (const t of terms) {
+      const cho = /^[ㄱ-ㅎ]+$/.test(t), lt = cho ? t : looseKey(t);
+      if (!lt) continue;
+      const f = vals.find(v => (cho ? v.cho : v.loose).includes(lt));
+      if (!f) return null;
+      hits.push({ k: f.k, label: f.label, text: f.text, term: t });
+    }
+    return { hits };
+  }
+
   /* ── 외부 지도 링크 ── */
   const enc = encodeURIComponent;
   const placeName = p => p.zh || p.ko || p.addr || '목적지';
@@ -489,7 +528,7 @@
     wgsToGcj, gcjToWgs, distanceM, validLatLng, inChina, hasCoord, parseCoordText, parseMapLink, parseShareText, isChineseText,
     rowsToPlaces, textToRows, headerField, assignIds, mergePlaces, sanitizeTrip, sanitizePlace, defaultTrip, normalizeCategory,
     CATEGORIES, TEMPLATE_HEADERS, TEMPLATE_FIELDS, MAX_DAYS, dayLabel, dayDate, todayDay, dayPlaces, renumberDay,
-    amapSearchURL, amapMarkerURL, amapNavURL, amapAppURL, walkMinutes, legs, googleURL, appleURL, placeName, encodeShare, decodeShare, packTrip, unpackTrip,
+    matchPlace, searchKey, amapSearchURL, amapMarkerURL, amapNavURL, amapAppURL, walkMinutes, legs, googleURL, appleURL, placeName, encodeShare, decodeShare, packTrip, unpackTrip,
     safeLink, BOOKMARKLET,
   };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.PocketCore = api;

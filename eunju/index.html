@@ -47,7 +47,7 @@
       <div class="places-layout">
         <div class="places-col">
           <div class="toolbar">
-            <label class="search"><span class="sr">장소 검색</span><input id="search" type="search" placeholder="이름·주소·메모 검색" autocomplete="off"></label>
+            <label class="search"><span class="sr">장소 검색</span><input id="search" type="search" placeholder="이름·메뉴·메모·주소 무엇이든 검색" autocomplete="off"></label>
             <button id="addPlace" class="btn primary" type="button">＋ 장소 추가</button>
           </div>
           <div id="cats" class="chips" role="group" aria-label="분류"></div>
@@ -63,6 +63,7 @@
             </label></span>
           </div>
           <p id="nearStatus" class="near-bar hidden" role="status"></p>
+          <p id="searchHidden" class="search-hidden hidden" role="status"></p>
           <ul id="placeList" class="place-list"></ul>
           <div id="emptyPlaces" class="empty hidden">
             <p class="empty-title">아직 저장한 장소가 없어요</p>
