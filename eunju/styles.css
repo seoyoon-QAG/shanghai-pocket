@@ -319,3 +319,28 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 @media (max-width: 400px) {
   #tripForm { grid-template-columns: 1fr; }
 }
+
+/* 반경 보기 */
+.sort-group { margin-left: auto; display: inline-flex; gap: 6px; }
+.sort-group .sort { margin-left: 0; }
+.toggle .count { font-weight: 700; color: var(--muted); }
+.near-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: -4px 0 12px; padding: 9px 12px; border-radius: var(--radius); background: var(--river-soft); color: var(--ink); font-size: .88rem; }
+.near-bar small { color: var(--muted); }
+.near-btns { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
+.link-btn { border: 0; background: none; padding: 4px 0; color: var(--river); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.origin-tag { color: var(--river); font-weight: 700; }
+.pin.origin { box-shadow: 0 0 0 4px var(--river), 0 1px 4px rgba(21,33,44,.35); }
+
+/* 지도 일차 고르기 */
+.map-bar { grid-template-columns: 1fr auto; }
+.map-days { padding: 0 0 10px; }
+.day-chip { display: inline-flex; align-items: center; gap: 6px; }
+.day-chip .swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--day); box-shadow: 0 0 0 1px rgba(21,33,44,.15); }
+.day-chip[aria-pressed="true"] { background: var(--day); color: var(--day-ink, #fff); border-color: var(--day); }
+.day-chip[aria-pressed="true"] .swatch { background: var(--day-ink, #fff); }
+.route-info { margin-top: 8px; font-size: .9rem; font-weight: 700; color: var(--ink); }
+
+/* 일정: 지도 버튼, 장소 사이 거리 */
+.line-map { margin-left: auto; flex: none; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: .82rem; font-weight: 700; color: var(--river); cursor: pointer; }
+.line-head .today + .line-map { margin-left: 6px; }
+.st-leg { font-size: .76rem; color: var(--muted); margin-bottom: 2px; }

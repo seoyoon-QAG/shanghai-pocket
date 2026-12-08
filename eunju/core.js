@@ -98,6 +98,8 @@
       const place = u.pathname.match(/\/maps\/place\/([^/]+)/);
       if (place) { const n = safeDecode(place[1].replace(/\+/g, ' ')).trim(); if (n && !looksLikeCoordName(n)) out.name = n; }
       if (!out.name) { const q = u.searchParams.get('q') || u.searchParams.get('query'); if (q && !parseCoordText(q)) out.name = q.trim(); }
+      // maps/search/?api=1&query=이름 처럼 검색만 시키는 링크: 좌표가 없다
+      if (out.lat == null && (/\/maps\/search/.test(u.pathname) || u.searchParams.has('q') || u.searchParams.has('query'))) out.search = true;
       return out;
     }
     if (/(^|\.)(amap|gaode|autonavi)\.com$/.test(host)) {
@@ -276,7 +278,7 @@
       if (Number.isFinite(ord) && ord > 0) p.order = ord;
       if (!p.ko && !p.zh) { if (p.addr) p.ko = ''; }
       const rowIssues = [];
-      if (!hasCoord(p)) rowIssues.push(linkInfo && linkInfo.kind === 'short' ? 'short-link' : 'no-coord');
+      if (!hasCoord(p)) rowIssues.push(linkInfo && linkInfo.kind === 'short' ? 'short-link' : linkInfo && linkInfo.search ? 'search-link' : 'no-coord');
       else if (from === 'view') rowIssues.push('view-coord');
       if (hasCoord(p) && !inChina(p.lat, p.lng)) rowIssues.push('outside');
       if (!p.zh) rowIssues.push('no-zh');
@@ -419,6 +421,21 @@
     return 'https://www.google.com/maps/search/?api=1&query=' + enc(hasCoord(p) ? `${p.lat},${p.lng}` : [p.zh || p.ko, p.addr].filter(Boolean).join(' '));
   }
   function appleURL(p) { return `https://maps.apple.com/?q=${enc(placeName(p))}` + (p.addr ? `&address=${enc(p.addr)}` : '') + (hasCoord(p) ? `&sll=${p.lat},${p.lng}` : ''); }
+  /* 고덕 앱을 바로 여는 주소 (uri.amap.com 웹 주소는 Safari에서 웹페이지로만 열린다)
+     action: 'nav' 길찾기 | 'view' 지도에서 보기, os: 'ios' | 'android'. dev=0 은 GCJ-02 좌표라는 뜻 */
+  function amapAppURL(p, action, os) {
+    const src = 'sourceApplication=shanghai-pocket', name = enc(placeName(p));
+    const keyword = enc(p.zh || p.addr || p.ko);
+    if (!hasCoord(p)) return os === 'ios' ? `iosamap://poi?${src}&name=${keyword}` : `androidamap://poi?${src}&keywords=${keyword}&dev=0`;
+    if (action === 'nav') return os === 'ios'
+      ? `iosamap://path?${src}&dlat=${p.lat}&dlon=${p.lng}&dname=${name}&dev=0&t=0`
+      : `amapuri://route/plan/?${src}&dlat=${p.lat}&dlon=${p.lng}&dname=${name}&dev=0&t=0`;
+    return `${os === 'ios' ? 'iosamap' : 'androidamap'}://viewMap?${src}&poiname=${name}&lat=${p.lat}&lon=${p.lng}&dev=0`;
+  }
+  // 걸어서 걸리는 시간(분): 직선거리에 골목 우회 1.3배, 분당 75m
+  const walkMinutes = m => Math.max(1, Math.round(m * 1.3 / 75));
+  // 같은 일차 안에서 앞 장소와의 직선거리 (좌표가 없으면 null)
+  function legs(list) { return list.map((p, i) => (i && hasCoord(p) && hasCoord(list[i - 1]) ? distanceM(list[i - 1], p) : null)); }
 
   /* ── 공유 링크 (#d=...) ── */
   const SHARE_KEYS = ['ko', 'zh', 'addr', 'lat', 'lng', 'cat', 'day', 'order', 'memo', 'link', 'hours', 'phone', 'src'];
@@ -472,7 +489,7 @@
     wgsToGcj, gcjToWgs, distanceM, validLatLng, inChina, hasCoord, parseCoordText, parseMapLink, parseShareText, isChineseText,
     rowsToPlaces, textToRows, headerField, assignIds, mergePlaces, sanitizeTrip, sanitizePlace, defaultTrip, normalizeCategory,
     CATEGORIES, TEMPLATE_HEADERS, TEMPLATE_FIELDS, MAX_DAYS, dayLabel, dayDate, todayDay, dayPlaces, renumberDay,
-    amapSearchURL, amapMarkerURL, amapNavURL, googleURL, appleURL, placeName, encodeShare, decodeShare, packTrip, unpackTrip,
+    amapSearchURL, amapMarkerURL, amapNavURL, amapAppURL, walkMinutes, legs, googleURL, appleURL, placeName, encodeShare, decodeShare, packTrip, unpackTrip,
     safeLink, BOOKMARKLET,
   };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.PocketCore = api;

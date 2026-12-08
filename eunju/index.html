@@ -54,11 +54,15 @@
           <div class="filters">
             <label class="toggle"><input id="onlyFav" type="checkbox"> ★ 즐겨찾기만</label>
             <label class="toggle"><input id="hideVisited" type="checkbox"> 다녀온 곳 숨기기</label>
-            <label class="sort"><span class="sr">정렬</span>
-              <select id="sort"><option value="plan">일정 순</option><option value="near">가까운 순</option><option value="name">이름 순</option></select>
+            <label class="toggle hidden" id="noCoordWrap"><input id="onlyNoCoord" type="checkbox"> 좌표 없는 곳만 <b id="noCoordN" class="count"></b></label>
+            <span class="sort-group"><label class="sort"><span class="sr">반경</span>
+              <select id="radius"><option value="0">거리 전체</option><option value="300">300m 안</option><option value="500">500m 안</option><option value="1000">1km 안</option><option value="2000">2km 안</option><option value="5000">5km 안</option></select>
             </label>
+            <label class="sort sort-order"><span class="sr">정렬</span>
+              <select id="sort"><option value="plan">일정 순</option><option value="near">가까운 순</option><option value="name">이름 순</option></select>
+            </label></span>
           </div>
-          <p id="nearStatus" class="hint hidden" role="status"></p>
+          <p id="nearStatus" class="near-bar hidden" role="status"></p>
           <ul id="placeList" class="place-list"></ul>
           <div id="emptyPlaces" class="empty hidden">
             <p class="empty-title">아직 저장한 장소가 없어요</p>
@@ -86,12 +90,13 @@
     <section id="tab-map" class="tab hidden" aria-labelledby="h-map">
       <h2 id="h-map" class="sr">지도</h2>
       <div class="map-bar">
-        <label><span class="sr">일차</span><select id="mapDay"></select></label>
         <label><span class="sr">배경 지도</span><select id="tiles"><option value="en">영문 지도</option><option value="amap">중국어 지도</option></select></label>
         <button id="locate" class="btn ghost" type="button">◎ 내 위치</button>
       </div>
+      <div id="mapDays" class="chips map-days" role="group" aria-label="지도에 보일 장소"></div>
       <div id="bigMap" class="map big"></div>
-      <p class="hint map-note">지도는 위치 확인용이에요. 실제 길찾기는 장소를 눌러 ‘고덕 길찾기’를 사용하세요.</p>
+      <p id="routeInfo" class="route-info hidden" role="status"></p>
+      <p class="hint map-note">지도는 위치 확인용이에요. 실제 길찾기는 장소를 눌러 ‘고덕 앱 길찾기’를 사용하세요.</p>
     </section>
 
     <!-- 회화 -->
@@ -238,6 +243,8 @@
       <button id="dCopyName" class="btn ghost" type="button">이름 복사</button>
       <button id="dCopyAddr" class="btn ghost" type="button">주소 복사</button>
       <button id="dCopyBoth" class="btn ghost wide" type="button">이름+주소 복사 (디디·택시앱용)</button>
+      <button id="dNear" class="btn ghost wide" type="button">이 근처 장소 보기</button>
+      <button id="dFix" class="btn ghost wide hidden" type="button">좌표 채우기 (구글맵에서 찾기)</button>
     </div>
     <dl id="dInfo" class="d-info"></dl>
     <div class="d-links" id="dLinks"></div>
@@ -278,13 +285,14 @@
     <div class="full paste-link">
       <label for="quickBox">지도 앱에서 공유한 내용 붙여넣기</label>
       <textarea id="quickBox" name="quick" rows="3" placeholder="고덕·Apple 지도·구글맵에서 장소 → 공유 → 복사한 내용, 구글맵 링크, 또는 31.2272, 121.4921 같은 좌표" autocomplete="off"></textarea>
-      <div class="row"><button id="quickPaste" class="btn primary" type="button">복사한 내용 붙여넣기</button></div>
+      <div class="row"><button id="quickPaste" class="btn primary" type="button">복사한 내용 붙여넣기</button><a id="eFind" class="btn ghost" target="_blank" rel="noopener">구글맵에서 찾기</a></div>
       <small id="quickInfo">붙여넣으면 이름·주소·좌표를 알아서 나눠 채워요.</small>
       <details class="quick-tips">
         <summary>폰에서 장소 정보 가져오는 법</summary>
         <ul>
           <li><strong>고덕 앱 (가장 정확)</strong>: 장소 → 공유(分享) → 복사. 중국어 이름과 주소가 그대로 들어와요.</li>
           <li><strong>Apple 지도</strong>: 장소 → 공유 → 복사. 이름·주소·좌표가 함께 들어와요.</li>
+          <li><strong>좌표만 채우기</strong>: ‘구글맵에서 찾기’를 누르면 지금 적힌 이름·주소로 검색해요. PC는 장소를 누른 뒤 주소창 링크를, 폰은 지도를 길게 눌러 나온 좌표 숫자를 복사해 붙여넣으세요.</li>
           <li><strong>구글맵 앱</strong>: 장소 → 공유 → 복사. 이름·주소만 들어오고 좌표는 없어요. 좌표가 필요하면 지도를 길게 눌러 핀을 꽂고, 위에 보이는 <code>31.23, 121.47</code> 같은 숫자를 복사해 한 번 더 붙여넣으세요.</li>
           <li>좌표가 없어도 저장돼요. 고덕은 중국어 이름으로 검색해서 열어요.</li>
         </ul>
